@@ -80,3 +80,20 @@ def run_broot_hour(
     except Exception as error:
         logger.error("Error processing B-root hour %s: %s", hour, error)
         raise HTTPException(status_code=500, detail=str(error)) from error
+
+
+@router.get("/broot/summary/{hour}")
+def summarize_broot_hour(
+    hour: int = Path(..., ge=0, le=23),
+):
+    """Summarize which target hostnames were found, including Africa-only findings."""
+    try:
+        service = BRootService()
+        result = service.summarize_results(hour)
+        return {
+            "status": "success",
+            **result,
+        }
+    except Exception as error:
+        logger.error("Error summarizing B-root hour %s: %s", hour, error)
+        raise HTTPException(status_code=500, detail=str(error)) from error
