@@ -55,6 +55,7 @@ class GeoLiteResult:
     continent_code: Optional[str]
     country: Optional[str]
     country_iso: Optional[str]
+    city: Optional[str]
     registered_country: Optional[str]
     registered_country_iso: Optional[str]
     latitude: Optional[float]
@@ -73,6 +74,7 @@ class GeoLiteResult:
             continent_code=data.get("continent", {}).get("code"),
             country=data.get("country", {}).get("names", {}).get("en"),
             country_iso=data.get("country", {}).get("iso_code"),
+            city=data.get("city", {}).get("names", {}).get("en"),
             registered_country=data.get("registered_country", {}).get("names", {}).get("en"),
             registered_country_iso=data.get("registered_country", {}).get("iso_code"),
             latitude=data.get("location", {}).get("latitude"),

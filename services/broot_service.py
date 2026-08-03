@@ -165,6 +165,57 @@ class BRootService:
         self.download_hour(hour)
         return self.process_downloaded_hour(hour, cleanup_downloads=True)
 
+    def summarize_results(self, hour: int) -> dict:
+        result_file = self.result_root / f"{self.DATE}-{hour:02d}.csv"
+
+        if not result_file.exists():
+            raise FileNotFoundError(f"Result file not found for hour {hour:02d}: {result_file}")
+
+        rows = self._read_results(result_file)
+        found_targets = {row["hostname"] for row in rows if row["hostname"]}
+        africa_rows = [row for row in rows if row["continent_code"] == "AF"]
+        africa_found_targets = {row["hostname"] for row in africa_rows if row["hostname"]}
+        target_summaries = self._build_target_summaries(rows)
+
+        return {
+            "hour": hour,
+            "date": self.DATE,
+            "result_file": str(result_file.relative_to(self.project_root)),
+            "total_target_count": len(self.TARGET_HOSTNAME_METADATA),
+            "found_target_count": len(found_targets),
+            "not_found_target_count": len(self.TARGET_HOSTNAME_METADATA) - len(found_targets),
+            "found_targets": sorted(found_targets),
+            "not_found_targets": sorted(self.TARGET_HOSTNAMES - found_targets),
+            "af_request_count": len(africa_rows),
+            "af_found_target_count": len(africa_found_targets),
+            "af_found_targets": sorted(africa_found_targets),
+            "best_found_count": sum(1 for summary in target_summaries if summary["case_type"] == "best" and summary["found"]),
+            "best_found_targets": sorted(
+                summary["hostname"]
+                for summary in target_summaries
+                if summary["case_type"] == "best" and summary["found"]
+            ),
+            "worst_found_count": sum(1 for summary in target_summaries if summary["case_type"] == "worst" and summary["found"]),
+            "worst_found_targets": sorted(
+                summary["hostname"]
+                for summary in target_summaries
+                if summary["case_type"] == "worst" and summary["found"]
+            ),
+            "af_best_found_count": sum(1 for summary in target_summaries if summary["case_type"] == "best" and summary["found_in_africa"]),
+            "af_best_found_targets": sorted(
+                summary["hostname"]
+                for summary in target_summaries
+                if summary["case_type"] == "best" and summary["found_in_africa"]
+            ),
+            "af_worst_found_count": sum(1 for summary in target_summaries if summary["case_type"] == "worst" and summary["found_in_africa"]),
+            "af_worst_found_targets": sorted(
+                summary["hostname"]
+                for summary in target_summaries
+                if summary["case_type"] == "worst" and summary["found_in_africa"]
+            ),
+            "target_summaries": target_summaries,
+        }
+
     def _download_hour(self, hour: int, username: str, password: str) -> Path:
         prefix = f"{self.DATE}-{hour:02d}"
         hour_directory = self.download_root / prefix
@@ -402,6 +453,39 @@ class BRootService:
             writer.writerows(matches)
 
         return output_file
+
+    def _read_results(self, result_file: Path) -> list[dict[str, str]]:
+        with result_file.open("r", newline="", encoding="utf-8") as file:
+            return list(csv.DictReader(file))
+
+    def _build_target_summaries(self, rows: list[dict[str, str]]) -> list[dict]:
+        rows_by_hostname = {}
+
+        for row in rows:
+            hostname = row["hostname"]
+            rows_by_hostname.setdefault(hostname, []).append(row)
+
+        summaries = []
+        for hostname, metadata in sorted(self.TARGET_HOSTNAME_METADATA.items()):
+            hostname_rows = rows_by_hostname.get(hostname, [])
+            africa_rows = [row for row in hostname_rows if row["continent_code"] == "AF"]
+
+            summaries.append(
+                {
+                    "hostname": hostname,
+                    "asn": metadata["asn"],
+                    "provider": metadata["provider"],
+                    "case_type": metadata["case_type"],
+                    "found": bool(hostname_rows),
+                    "request_count": len(hostname_rows),
+                    "unique_source_ip_count": len({row["source_ip"] for row in hostname_rows if row["source_ip"]}),
+                    "found_in_africa": bool(africa_rows),
+                    "af_request_count": len(africa_rows),
+                    "af_unique_source_ip_count": len({row["source_ip"] for row in africa_rows if row["source_ip"]}),
+                }
+            )
+
+        return summaries
 
     def _cleanup_hour_directory(self, hour_directory: Path) -> None:
         for filepath in hour_directory.rglob("*"):
