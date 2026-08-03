@@ -1,5 +1,6 @@
 """Probe service with business logic."""
 import logging
+import random
 from typing import Any, Dict, List, Tuple, Optional
 from repositories.probe_repository import ProbeRepository
 from ripe_atlas_client import RipeAtlasClient
@@ -43,13 +44,8 @@ class ProbeService:
         
         return probes
     
-    async def get_filtered_probes(self, continent_code: str):
-        probes = await self.get_continent_probes(continent_code)
-        filtered_probes = self.filter_max_two_probes_per_country_asn(probes)
-        logger.info(f"continent_code: {continent_code}, total_continent_probes: {len(probes)}, filtered_probes: {len(filtered_probes)}")
-        return filtered_probes
     
-    async def get_continent_probes(self, continent_code: str):
+    async def get_filtered_probes(self, continent_code: str):
         settings = self.getSettings(continent_code)
         probe_repo = ProbeRepository(settings["probe_file_path"])
         
@@ -64,11 +60,18 @@ class ProbeService:
             probe for probe in all_probes 
             if probe.get("country_code") in settings["county_codes"]]
         
-        # Cache the results
-        probe_repo.write_probes_to_csv(continent_probes)
-        logger.info(f"Cached {len(continent_probes)} {settings['continent']} probes")
+        if continent_code.upper() == "NA":
+            filtered_probes = self.filter_na_best_probes(continent_probes)
+        else:
+            filtered_probes = self.filter_max_two_probes_per_country_asn(continent_probes)
         
-        return continent_probes
+        logger.info(f"continent_code: {continent_code}, total_continent_probes: {len(continent_probes)}, filtered_probes: {len(filtered_probes)}")
+        
+        # Cache the results
+        probe_repo.write_probes_to_csv(filtered_probes)
+        logger.info(f"Cached {len(filtered_probes)} {settings['continent']} probes")
+        
+        return filtered_probes
     
 
     def filter_max_two_probes_per_country_asn(
@@ -117,6 +120,31 @@ class ProbeService:
 
         return selected
 
+    def filter_na_best_probes(
+        self,
+        probes: List[Dict[str, Any]],
+        seed: Optional[int] = None,
+    ) -> List[Dict[str, Any]]:
+        """
+        Uniformly sample up to 200 probes from North America.
+
+        Each eligible probe has the same chance of being selected. Pass a seed
+        to make the selection reproducible.
+        """
+        sample_size = 200
+        rng = random.Random(seed)
+        na_countries = self.getSettings("NA")["county_codes"]
+        eligible_probes = [
+            probe
+            for probe in probes
+            if probe.get("country_code") in na_countries
+        ]
+
+        if len(eligible_probes) <= sample_size:
+            return eligible_probes
+
+        return rng.sample(eligible_probes, sample_size)
+
     
     def getSettings(self, continent_code: str = "AF") -> dict:
         
@@ -133,15 +161,24 @@ class ProbeService:
             "PE","PY","SR","UY","VE"
         })
         
+        NORTH_AMERICA_COUNTRIES: frozenset[str] = frozenset({
+            "CA","MX","US"
+        })
+        
         settings = {
             "AF": {
                 "continent": "Africa", 
-                "probe_file_path": "data/ripe/african_active_probes.csv",
+                "probe_file_path": "data/ripe/african_active_probes.csv", #refactor file name
                 "county_codes": AFRICAN_COUNTRIES},
             "SA": {
                 "continent": "South America", 
-                "probe_file_path": "data/ripe/south_american_active_probes.csv",
-                "county_codes": SOUTH_AMERICA_COUNTRIES}
+                "probe_file_path": "data/ripe/south_american_active_probes.csv", #refactor file name
+                
+                "county_codes": SOUTH_AMERICA_COUNTRIES},
+            "NA": {
+                "continent": "North America", 
+                "probe_file_path": "data/ripe/used_probes_NA.csv",
+                "county_codes": NORTH_AMERICA_COUNTRIES}
         }
         
         return settings.get(continent_code, settings["AF"])
@@ -195,32 +232,32 @@ class ProbeService:
     # DATABASE OPERATIONS
     # ============================================
     
-    async def create_probe_in_db(self, probe: Probe) -> dict:
-        """Create a probe in the database."""
-        if not self.repo:
-            return {"status": "error", "message": "Repository not initialized"}
-        return await self.repo.create_probe(probe)
+    # async def create_probe_in_db(self, probe: Probe) -> dict:
+    #     """Create a probe in the database."""
+    #     if not self.repo:
+    #         return {"status": "error", "message": "Repository not initialized"}
+    #     return await self.repo.create_probe(probe)
     
-    async def get_probe_from_db(self, probe_id: int) -> Optional[Probe]:
-        """Get a probe from the database."""
-        if not self.repo:
-            return None
-        return await self.repo.get_probe(probe_id)
+    # async def get_probe_from_db(self, probe_id: int) -> Optional[Probe]:
+    #     """Get a probe from the database."""
+    #     if not self.repo:
+    #         return None
+    #     return await self.repo.get_probe(probe_id)
     
-    async def get_all_probes_from_db(self) -> List[Probe]:
-        """Get all probes from the database."""
-        if not self.repo:
-            return []
-        return await self.repo.get_all_probes()
+    # async def get_all_probes_from_db(self) -> List[Probe]:
+    #     """Get all probes from the database."""
+    #     if not self.repo:
+    #         return []
+    #     return await self.repo.get_all_probes()
     
-    async def get_probes_by_country_from_db(self, country_code: str) -> List[Probe]:
-        """Get all probes for a specific country from the database."""
-        if not self.repo:
-            return []
-        return await self.repo.get_probes_by_country(country_code)
+    # async def get_probes_by_country_from_db(self, country_code: str) -> List[Probe]:
+    #     """Get all probes for a specific country from the database."""
+    #     if not self.repo:
+    #         return []
+    #     return await self.repo.get_probes_by_country(country_code)
     
-    async def delete_probe_from_db(self, probe_id: int) -> dict:
-        """Delete a probe from the database."""
-        if not self.repo:
-            return {"status": "error", "message": "Repository not initialized"}
-        return await self.repo.delete_probe(probe_id)
+    # async def delete_probe_from_db(self, probe_id: int) -> dict:
+    #     """Delete a probe from the database."""
+    #     if not self.repo:
+    #         return {"status": "error", "message": "Repository not initialized"}
+    #     return await self.repo.delete_probe(probe_id)

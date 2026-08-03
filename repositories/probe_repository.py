@@ -98,83 +98,83 @@ class ProbeRepository:
     # DATABASE OPERATIONS
     # ============================================
     
-    async def create_probe(self, probe: Probe) -> dict:
-        """Create a probe in the database."""
-        if not self.session:
-            raise RuntimeError("Database session not initialized")
+    # async def create_probe(self, probe: Probe) -> dict:
+    #     """Create a probe in the database."""
+    #     if not self.session:
+    #         raise RuntimeError("Database session not initialized")
         
-        try:
-            query = insert(Probe).values(
-                id=probe.id,
-                country_code=probe.country_code,
-                asn_v4=probe.asn_v4,
-                asn_v6=probe.asn_v6,
-                status=probe.status,
-                latitude=probe.latitude,
-                longitude=probe.longitude,
-                address_v4=probe.address_v4,
-                address_v6=probe.address_v6,
-                prefix_v4=probe.prefix_v4,
-                prefix_v6=probe.prefix_v6,
-                is_anchor=probe.is_anchor,
-                is_public=probe.is_public,
-            )
-            await self.session.execute(query)
-            await self.session.commit()
-            return {"status": "success", "probe_id": probe.id}
-        except Exception as e:
-            await self.session.rollback()
-            return {"status": "error", "message": str(e)}
+    #     try:
+    #         query = insert(Probe).values(
+    #             id=probe.id,
+    #             country_code=probe.country_code,
+    #             asn_v4=probe.asn_v4,
+    #             asn_v6=probe.asn_v6,
+    #             status=probe.status,
+    #             latitude=probe.latitude,
+    #             longitude=probe.longitude,
+    #             address_v4=probe.address_v4,
+    #             address_v6=probe.address_v6,
+    #             prefix_v4=probe.prefix_v4,
+    #             prefix_v6=probe.prefix_v6,
+    #             is_anchor=probe.is_anchor,
+    #             is_public=probe.is_public,
+    #         )
+    #         await self.session.execute(query)
+    #         await self.session.commit()
+    #         return {"status": "success", "probe_id": probe.id}
+    #     except Exception as e:
+    #         await self.session.rollback()
+    #         return {"status": "error", "message": str(e)}
     
-    async def get_probe(self, probe_id: int) -> Optional[Probe]:
-        """Get a probe from the database."""
-        if not self.session:
-            raise RuntimeError("Database session not initialized")
+    # async def get_probe(self, probe_id: int) -> Optional[Probe]:
+    #     """Get a probe from the database."""
+    #     if not self.session:
+    #         raise RuntimeError("Database session not initialized")
         
-        try:
-            query = select(Probe).where(Probe.id == probe_id)
-            result = await self.session.execute(query)
-            return result.scalar_one_or_none()
-        except Exception as e:
-            print(f"Error fetching probe: {e}")
-            return None
+    #     try:
+    #         query = select(Probe).where(Probe.id == probe_id)
+    #         result = await self.session.execute(query)
+    #         return result.scalar_one_or_none()
+    #     except Exception as e:
+    #         print(f"Error fetching probe: {e}")
+    #         return None
     
-    async def get_all_probes(self) -> List[Probe]:
-        """Get all probes from the database."""
-        if not self.session:
-            raise RuntimeError("Database session not initialized")
+    # async def get_all_probes(self) -> List[Probe]:
+    #     """Get all probes from the database."""
+    #     if not self.session:
+    #         raise RuntimeError("Database session not initialized")
         
-        try:
-            query = select(Probe)
-            result = await self.session.execute(query)
-            return result.scalars().all()
-        except Exception as e:
-            print(f"Error fetching probes: {e}")
-            return []
+    #     try:
+    #         query = select(Probe)
+    #         result = await self.session.execute(query)
+    #         return result.scalars().all()
+    #     except Exception as e:
+    #         print(f"Error fetching probes: {e}")
+    #         return []
     
-    async def get_probes_by_country(self, country_code: str) -> List[Probe]:
-        """Get all probes for a specific country."""
-        if not self.session:
-            raise RuntimeError("Database session not initialized")
+    # async def get_probes_by_country(self, country_code: str) -> List[Probe]:
+    #     """Get all probes for a specific country."""
+    #     if not self.session:
+    #         raise RuntimeError("Database session not initialized")
         
-        try:
-            query = select(Probe).where(Probe.country_code == country_code)
-            result = await self.session.execute(query)
-            return result.scalars().all()
-        except Exception as e:
-            print(f"Error fetching probes for {country_code}: {e}")
-            return []
+    #     try:
+    #         query = select(Probe).where(Probe.country_code == country_code)
+    #         result = await self.session.execute(query)
+    #         return result.scalars().all()
+    #     except Exception as e:
+    #         print(f"Error fetching probes for {country_code}: {e}")
+    #         return []
     
-    async def delete_probe(self, probe_id: int) -> dict:
-        """Delete a probe from the database."""
-        if not self.session:
-            raise RuntimeError("Database session not initialized")
+    # async def delete_probe(self, probe_id: int) -> dict:
+    #     """Delete a probe from the database."""
+    #     if not self.session:
+    #         raise RuntimeError("Database session not initialized")
         
-        try:
-            query = delete(Probe).where(Probe.id == probe_id)
-            await self.session.execute(query)
-            await self.session.commit()
-            return {"status": "success", "probe_id": probe_id}
-        except Exception as e:
-            await self.session.rollback()
-            return {"status": "error", "message": str(e)}
+    #     try:
+    #         query = delete(Probe).where(Probe.id == probe_id)
+    #         await self.session.execute(query)
+    #         await self.session.commit()
+    #         return {"status": "success", "probe_id": probe_id}
+    #     except Exception as e:
+    #         await self.session.rollback()
+    #         return {"status": "error", "message": str(e)}
