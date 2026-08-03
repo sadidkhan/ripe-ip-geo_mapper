@@ -43,7 +43,7 @@ async def get_continent_probes(
 ):
     """Get probes for a specific continent."""
     try:
-        probes = await probe_service.get_continent_probes(continent)
+        probes = await probe_service.get_filtered_probes(continent)
         return {
             "total": len(probes),
             "probes": probes,
